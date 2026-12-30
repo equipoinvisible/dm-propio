@@ -1,73 +1,75 @@
 # dm-propio
 
-**Tu propio ManyChat: comentan una palabra en tu reel y les llega el mensaje. Gratis, en tu Cloudflare.**
+**English** · [Español](README.es.md)
 
-*Self-hosted Instagram comment-to-DM automation on the Cloudflare free plan. Official Meta API, no scraping, no password sharing. Optional WhatsApp channel where the AI can only pick one of your own answers. The panel is in Spanish.*
+**Your own ManyChat: they comment a keyword on your reel and get your DM. Free, on your Cloudflare.**
 
-![Comentan GUIA y les llega el mensaje](docs/dm-propio.gif)
+The interface is in Spanish for now.
 
-*El panel es el de verdad, con datos inventados. El celular está dibujado.*
+![They comment GUIA and receive the message](docs/dm-propio.gif)
 
-- Comentan **GUIA** → les llega tu mensaje privado y una respuesta pública.
-- También contesta palabras clave por mensaje.
-- Panel para el celular: crear, probar, encender y ver a cuántas personas llegó.
-- Todo nace **apagado**. Encender una automatización es aprobar ese texto.
-- Solo manda lo que tú escribiste. No hay IA que improvise con tus clientes.
-- **WhatsApp, opcional:** tus palabras clave y un asistente que elige entre tus respuestas. Ver abajo.
+*The panel is real, with made-up data. The phone is drawn.*
 
-## Cómo cuida tu cuenta
+- They comment **GUIA** → they receive your private message and a public reply.
+- Also replies to keywords sent via direct message.
+- Mobile-friendly panel: create, test, turn on, and see how many people it reached.
+- Everything starts **off**. Turning an automation on means approving that text.
+- Only sends what you wrote. No AI improvising with your customers.
+- **WhatsApp, optional:** your keywords and an assistant that picks from your own answers. See below.
 
-- Usa la API oficial de Meta. Nadie te pide la contraseña de Instagram.
-- Máximo 3 mensajes al día por persona y automatización, y una respuesta por comentario.
-- Si el mensaje privado falla, no dice en público que lo mandó. Si no sabe si salió, no lo repite.
-- Las llaves se guardan cifradas y cada aviso de Meta se comprueba con su firma.
-- Los datos de quien escribe se borran solos a los 90 días. Trae página de privacidad y de borrado, que Meta exige.
+## How it protects your account
 
-## Instalarlo
+- Uses Meta's official API. Nobody asks for your Instagram password.
+- Maximum of 3 messages per day per person and automation, and one reply per comment.
+- If the DM fails, it does not reply publicly saying it was sent. If it is unsure whether it went through, it does not repeat it.
+- Keys are stored encrypted and every Meta notification is verified with its signature.
+- Data from people who message you is deleted automatically after 90 days. Includes privacy and data-deletion pages required by Meta.
 
-Necesitas una cuenta profesional de Instagram unida a una página de Facebook, una cuenta de Cloudflare (alcanza la gratis) y Node 20 o más.
+## Install it
+
+You need an Instagram professional account linked to a Facebook Page, a Cloudflare account (the free plan is enough), and Node 20+.
 
 ```bash
 git clone https://github.com/equipoinvisible/dm-propio && cd dm-propio
-node --test                                                  # las pruebas, sin red
-npx wrangler d1 create dm-propio                             # copia el id en wrangler.jsonc
+node --test                                                  # tests, no network
+npx wrangler d1 create dm-propio                             # paste the id into wrangler.jsonc
 npx wrangler d1 execute dm-propio --remote --file esquema.sql
 npx wrangler deploy
 ```
 
-En [Meta for Developers](https://developers.facebook.com/):
+In [Meta for Developers](https://developers.facebook.com/):
 
-1. Crea una app con el caso de uso «Administrar mensajes y contenido en Instagram» y elige **API setup with Unified login**.
-2. Permisos: `business_management`, `pages_show_list`, `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`.
-3. Dirección de regreso: `https://<tu-worker>/entrar/listo`. Privacidad: `/privacidad`. Borrado de datos: `/borrar-datos`.
-4. Pon tu usuario, `APP_ID` y `CONFIG_ID` en `wrangler.jsonc` (no son secretos). El secreto va aparte y lo pegas tú: `npx wrangler secret put APP_SECRET`.
-5. Entra a tu panel desde la computadora y comparte la página y la cuenta de Instagram.
+1. Create an app with the use case "Manage messaging & content on Instagram" and choose **API setup with Unified login**.
+2. Permissions: `business_management`, `pages_show_list`, `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`.
+3. Redirect URL: `https://<your-worker>/entrar/listo`. Privacy: `/privacidad`. Data deletion: `/borrar-datos`.
+4. Put your username, `APP_ID`, and `CONFIG_ID` in `wrangler.jsonc` (they are not secrets). The secret goes separately and you paste it yourself: `npx wrangler secret put APP_SECRET`.
+5. Open your panel from your computer and share the Facebook Page and Instagram account.
 
-## WhatsApp, si lo quieres
+## WhatsApp, if you want it
 
-Meta no cobra las primeras **1.000 respuestas al mes** por número cuando la persona escribió primero ([sus precios](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). El servidor cuenta y se detiene en 900.
+Meta does not charge for the first **1,000 replies per month** per number when the person messaged first ([their pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)). The server counts and stops at 900.
 
-- **La IA no escribe.** Recibe tus respuestas numeradas y devuelve un número. No puede inventar un precio ni prometer nada.
-- Si nada contesta la pregunta, si piden un consejo de salud o si escriben «persona», avisa y responde una persona desde el panel.
-- Usa un número aparte: el de tu WhatsApp de siempre no se puede compartir con la API sin un proveedor.
+- **The AI does not write.** It receives your numbered answers and returns a number. It cannot make up a price or promise anything.
+- If none of your answers fit the question, if they ask for health advice, or if they write "persona", it alerts you and a human replies from the panel.
+- Use a separate number: your regular WhatsApp number cannot be shared with the API without a provider.
 
 ```bash
-npx wrangler d1 execute dm-propio --remote --file esquema-wa.sql   # una sola vez
-npx wrangler secret put WA_TOKEN                                    # lo pegas tú
+npx wrangler d1 execute dm-propio --remote --file esquema-wa.sql   # one time only
+npx wrangler secret put WA_TOKEN                                    # you paste it yourself
 ```
 
-Pon el identificador del número en `WA_NUMERO_ID` (`wrangler.jsonc`), publica, pide en el panel el código de verificación y úsalo en el webhook de WhatsApp de Meta, con el campo `messages`. Nace apagado.
+Put the phone number ID in `WA_NUMERO_ID` (`wrangler.jsonc`), deploy, request the verification token in the panel, and use it in Meta's WhatsApp webhook with the `messages` field. It starts off.
 
-## Lo que falta saber
+## Good to know
 
-- Es joven: las pruebas simulan a Meta. Pruébalo con una cuenta tuya antes de confiarle una campaña.
-- Meta cambia sus permisos. Si algo deja de andar, revisa primero la versión de la API en `meta.mjs`.
-- El plan gratis de Cloudflare tiene límites diarios. Míralos antes de un reel que esperas viral.
+- It is young: the tests mock Meta. Test it on your own account before trusting it with a campaign.
+- Meta changes its permissions. If something stops working, check the API version in `meta.mjs` first.
+- Cloudflare's free plan has daily limits. Check them before a reel you expect to go viral.
 
-## Archivos
+## Files
 
-`worker.mjs` recibe y contesta · `meta.mjs` habla con Meta · `reglas.mjs` decide qué responde a cada texto · `panel.mjs` son las pantallas · `esquema.sql` es la base.
+`worker.mjs` receives and replies · `meta.mjs` talks to Meta · `reglas.mjs` decides what replies to each text · `panel.mjs` is the screens · `esquema.sql` is the database.
 
-## Licencia
+## License
 
 MIT
