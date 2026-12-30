@@ -15,7 +15,7 @@ function d1() {
   return { db, prepare: (s) => st(s), batch: async (l) => { db.exec('BEGIN'); try { const r = l.map((x) => ({ results: db.prepare(x.sql).all(...x.v) })); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
 }
 async function crear({ conectada = true, encendidas = true } = {}) {
-  const DB = d1(), env = { DB, APP_SECRET: SECRETO, APP_ID: '111', CONFIG_ID: '222', CUENTA: 'mi_cuenta' };
+  const DB = d1(), env = { DB, APP_SECRET: SECRETO, APP_ID: '111', CONFIG_ID: '222', CUENTA: 'mi_cuenta', IDIOMA: 'es' };
   if (conectada) for (const [k, v] of [['cuenta', CUENTA], ['token', await meta.cifrar(env, 'LLAVE-IG')], ['pagina', '900'], ['tokenPagina', await meta.cifrar(env, 'LLAVE-PAG')]]) DB.db.prepare('INSERT INTO ajustes VALUES(?,?)').run(k, v);
   if (encendidas) DB.db.exec('UPDATE automatizaciones SET activa=1');
   const llamadas = [], pendientes = [];

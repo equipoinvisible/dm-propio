@@ -10,5 +10,5 @@
   "d1_databases": [{ "binding": "DB", "database_name": "dm-propio", "database_id": "<your-d1-database-id>" }],
   // APP_ID y CONFIG_ID no son secretos. El secreto de la app se pone aparte: npx wrangler secret put APP_SECRET
   "ai": { "binding": "AI" },
-  "vars": { "WA_NUMERO_ID": "", "TOPE_WA": "900", "CUENTA": "mi_cuenta", "APP_ID": "", "CONFIG_ID": "" }
+  "vars": { "IDIOMA": "", "WA_NUMERO_ID": "", "TOPE_WA": "900", "CUENTA": "mi_cuenta", "APP_ID": "", "CONFIG_ID": "" }
 }

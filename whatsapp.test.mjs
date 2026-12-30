@@ -17,7 +17,7 @@ function crear() {
     all:()=>({results:db.prepare(q).all(...v)}),
     run:()=>db.prepare(q).run(...v)
   });
-  const env={APP_SECRET:'simulado',WA_TOKEN:'simulado',WA_NUMERO_ID:'123',
+  const env={APP_SECRET:'simulado',WA_TOKEN:'simulado',WA_NUMERO_ID:'123',IDIOMA:'es',
     DB:{prepare:preparar,batch:async lista=>{
       db.exec('BEGIN');
       try { const r=lista.map(x=>x.all()); db.exec('COMMIT'); return r; }

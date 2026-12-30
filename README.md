@@ -4,9 +4,9 @@
 
 **Your own ManyChat: they comment a keyword on your reel and get your DM. Free, on your Cloudflare.**
 
-The interface is in Spanish for now.
+The panel is in English and Spanish. It follows your browser, or add `?lang=en` or `?lang=es`.
 
-![They comment GUIA and receive the message](docs/dm-propio.gif)
+![They comment GUIA and receive the message](docs/dm-propio-en.gif)
 
 *The panel is real, with made-up data. The phone is drawn.*
 
@@ -42,7 +42,7 @@ In [Meta for Developers](https://developers.facebook.com/):
 1. Create an app with the use case "Manage messaging & content on Instagram" and choose **API setup with Unified login**.
 2. Permissions: `business_management`, `pages_show_list`, `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`.
 3. Redirect URL: `https://<your-worker>/entrar/listo`. Privacy: `/privacidad`. Data deletion: `/borrar-datos`.
-4. Put your username, `APP_ID`, and `CONFIG_ID` in `wrangler.jsonc` (they are not secrets). The secret goes separately and you paste it yourself: `npx wrangler secret put APP_SECRET`.
+4. Put your username, `APP_ID`, `CONFIG_ID`, and `IDIOMA` (`en` or `es`, the language of the ready-made WhatsApp replies) in `wrangler.jsonc` (they are not secrets). The secret goes separately and you paste it yourself: `npx wrangler secret put APP_SECRET`.
 5. Open your panel from your computer and share the Facebook Page and Instagram account.
 
 ## WhatsApp, if you want it

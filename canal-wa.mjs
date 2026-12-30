@@ -1,6 +1,7 @@
 import { leerWhatsApp, leerEstados, mandarWhatsApp } from './whatsapp.mjs';
 import { armarPedido, elegida, derivar, fijo } from './asistente.mjs';
 import { elegir } from './reglas.mjs';
+import { idioma, t } from './idioma.mjs';
 
 const MODELO = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 const dia = 86400000;
@@ -15,42 +16,43 @@ export function configurar(env,a) {
     ficha:a.wa_ficha ?? '', tope:Number.isInteger(tope) ? Math.max(0, Math.min(1000,tope)) : 900};
 }
 
-async function consultar(env,c,historial,texto) {
+async function consultar(env,c,historial,texto,lang) {
   let reloj;
   try {
     const r = await Promise.race([
-      env.AI.run(MODELO, {messages:armarPedido(c.ficha,historial,texto), max_tokens:8, temperature:0}),
+      env.AI.run(MODELO, {messages:armarPedido(c.ficha,historial,texto,lang), max_tokens:8, temperature:0}),
       new Promise(resolve => { reloj = setTimeout(resolve,20000); })
     ]);
-    return elegida(c.ficha,r?.response);
-  } catch { return fijo; }
+    return elegida(c.ficha,r?.response,lang);
+  } catch { return t(lang, fijo); }
   finally { clearTimeout(reloj); }
 }
 
-export async function decidir(env,c,texto,m) {
-  const urgente = derivar(texto);
+export async function decidir(env,c,texto,m,lang = idioma(null, env)) {
+  const urgente = derivar(texto,lang);
   if (urgente) return {texto:urgente, persona:true};
   if (m?.persona_pide) return null;
   const reglas = await filas(env,'SELECT palabras,corta,mensaje,activa,1 AS en_mensajes FROM automatizaciones WHERE en_whatsapp=1 ORDER BY id');
   const regla = elegir(reglas,'mensaje',texto);
   if (regla) return {texto:regla.mensaje};
   if (!c.ia) return null;
-  if (!env.AI?.run) return {texto:fijo, persona:true};
+  const respFijo = t(lang, fijo);
+  if (!env.AI?.run) return {texto:respFijo, persona:true};
   let historial = [];
   if (m) {
     const hoy = fecha();
     const permiso = await filas(env,`UPDATE wa_contactos SET dia=?, usos=CASE WHEN dia=? THEN usos+1 ELSE 1 END
       WHERE numero=? AND persona=? AND (dia IS NOT ? OR usos<20) RETURNING usos`,hoy,hoy,c.numero,m.persona,hoy);
-    if (!permiso.length) return {texto:fijo,persona:true};
+    if (!permiso.length) return {texto:respFijo,persona:true};
     historial = (await filas(env,`SELECT direccion,texto FROM wa_mensajes WHERE numero=? AND persona=? AND id<?
       AND estado NOT IN ('pendiente','failed','dudoso','enviando') ORDER BY ocurrido DESC,id DESC LIMIT 6`,
       c.numero,m.persona,m.id)).reverse();
   }
-  const respuesta = await consultar(env,c,historial,texto);
-  return {texto:respuesta, persona:respuesta === fijo};
+  const respuesta = await consultar(env,c,historial,texto,lang);
+  return {texto:respuesta, persona:respuesta === respFijo};
 }
 
-export async function enviar(env,c,persona,texto,manual=false) {
+export async function enviar(env,c,persona,texto,manual=false,lang = idioma(null, env)) {
   const claves = [c.numero,persona];
   const ahora = Date.now();
   // La lectura del cupo y la escritura se serializan dentro del mismo INSERT en D1.
@@ -61,28 +63,29 @@ export async function enviar(env,c,persona,texto,manual=false) {
     FROM wa_contactos WHERE numero=? AND persona=? AND ultimo>? AND ultimo<=?
       AND EXISTS(SELECT 1 FROM ajustes WHERE clave='wa_activo' AND valor='1')
     RETURNING id,mes`, texto,ahora,c.numero,periodo,c.tope,periodo,...claves,ahora-dia,ahora);
-  if (!r) return 'Canal apagado o ventana de 24 h cerrada.';
-  if (!r.mes) return 'Tope alcanzado. Quedó pendiente.';
+  if (!r) return t(lang, 'Canal apagado o ventana de 24 h cerrada.');
+  if (!r.mes) return t(lang, 'Tope alcanzado. Quedó pendiente.');
   const [contacto] = await filas(env,'SELECT * FROM wa_contactos WHERE numero=? AND persona=?',...claves);
   await sql(env,"UPDATE wa_mensajes SET estado='enviando' WHERE id=?",r.id).run();
   let id;
-  try { id = await mandarWhatsApp(env,c,contacto,texto); }
+  try { id = await mandarWhatsApp(env,c,contacto,texto,lang); }
   catch (error) {
     await sql(env,'UPDATE wa_mensajes SET estado=? WHERE id=?',error.dudoso ? 'dudoso':'failed',r.id).run();
     await sql(env,'UPDATE wa_contactos SET persona_pide=1 WHERE numero=? AND persona=?',...claves).run();
-    return 'No se pudo verificar el envío. Revisa la conversación.';
+    return t(lang, 'No se pudo verificar el envío. Revisa la conversación.');
   }
   await sql(env,"UPDATE wa_mensajes SET meta_id=?,estado='enviado' WHERE id=?",id,r.id).run();
   if (manual) await sql(env,'UPDATE wa_contactos SET persona_pide=0 WHERE numero=? AND persona=? AND ultimo<=?',...claves,ahora).run();
 }
 
 async function atender(env,c,m) {
-  const respuesta = await decidir(env,c,m.texto,m);
+  const lang = idioma(null, env);
+  const respuesta = await decidir(env,c,m.texto,m,lang);
   if (!respuesta) return;
   // Una derivación que llegó mientras el modelo pensaba tiene prioridad.
   if (!respuesta.persona && (await filas(env,'SELECT 1 FROM wa_contactos WHERE numero=? AND persona=? AND persona_pide=1',c.numero,m.persona)).length) return;
   if (respuesta.persona) await sql(env,'UPDATE wa_contactos SET persona_pide=1 WHERE numero=? AND persona=?',c.numero,m.persona).run();
-  await enviar(env,c,m.persona,respuesta.texto);
+  await enviar(env,c,m.persona,respuesta.texto,false,lang);
 }
 
 export async function recibir(env,c,aviso,ctx) {

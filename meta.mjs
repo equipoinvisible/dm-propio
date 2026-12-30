@@ -1,3 +1,5 @@
+import { idioma, t } from './idioma.mjs';
+
 // Todo lo que habla con Meta. Conexión «Unified login»: la única que Meta da a las apps nuevas desde octubre de 2026.
 const VERSION = 'v26.0';
 const base = (env) => env.META_PRUEBA || 'https://graph.facebook.com/' + VERSION; // META_PRUEBA solo existe en las pruebas locales
@@ -43,7 +45,8 @@ export class FalloMeta extends Error {
     this.reconectar = codigo === 190;
   }
 }
-export async function pedir(env, metodo, ruta, { token, datos, json } = {}) {
+export async function pedir(env, metodo, ruta, { token, datos, json, lang } = {}) {
+  const l = lang ?? idioma(null, env);
   let res;
   try {
     res = await fetch(base(env) + ruta, {
@@ -52,11 +55,11 @@ export async function pedir(env, metodo, ruta, { token, datos, json } = {}) {
       body: json ? JSON.stringify(json) : datos ? new URLSearchParams(datos) : undefined,
     });
   } catch {
-    throw new FalloMeta('Instagram no contestó a tiempo', 0, metodo === 'POST');
+    throw new FalloMeta(t(l, 'Instagram no contestó a tiempo'), 0, metodo === 'POST');
   }
   const r = await res.json().catch(() => null);
   if (!res.ok || !r || r.error) {
-    throw new FalloMeta(String(r?.error?.message ?? 'Instagram respondió ' + res.status).slice(0, 200), Number(r?.error?.code) || 0, res.status >= 500 && metodo === 'POST');
+    throw new FalloMeta(String(r?.error?.message ?? `${t(l, 'Instagram respondió')} ${res.status}`).slice(0, 200), Number(r?.error?.code) || 0, res.status >= 500 && metodo === 'POST');
   }
   return r;
 }
@@ -65,26 +68,26 @@ export const urlEntrar = (env, vuelta, estado) =>
   'https://www.facebook.com/dialog/oauth?' + new URLSearchParams({ client_id: env.APP_ID, config_id: env.CONFIG_ID, redirect_uri: vuelta, response_type: 'code', state: estado });
 
 /** Cambia el código por la llave y devuelve la cuenta pedida con su página de Facebook. */
-export async function conectar(env, vuelta, codigo) {
-  const { access_token: token } = await pedir(env, 'POST', '/oauth/access_token', { datos: { client_id: env.APP_ID, client_secret: env.APP_SECRET, redirect_uri: vuelta, code: codigo } });
-  const cuentas = (await pedir(env, 'GET', '/me/assigned_instagram_accounts?fields=id,username', { token })).data ?? [];
+export async function conectar(env, vuelta, codigo, lang) {
+  const { access_token: token } = await pedir(env, 'POST', '/oauth/access_token', { datos: { client_id: env.APP_ID, client_secret: env.APP_SECRET, redirect_uri: vuelta, code: codigo }, lang });
+  const cuentas = (await pedir(env, 'GET', '/me/assigned_instagram_accounts?fields=id,username', { token, lang })).data ?? [];
   const cuenta = cuentas.find((c) => c.username?.toLowerCase() === env.CUENTA);
   if (!cuenta) return { token, cuenta: null };
-  const paginas = (await pedir(env, 'GET', '/me/assigned_pages?fields=id,access_token,instagram_business_account&limit=100', { token })).data ?? [];
+  const paginas = (await pedir(env, 'GET', '/me/assigned_pages?fields=id,access_token,instagram_business_account&limit=100', { token, lang })).data ?? [];
   const pagina = paginas.find((p) => p.instagram_business_account?.id === cuenta.id && p.access_token) ?? null;
   return { token, cuenta, pagina };
 }
 /** Le dice a Meta a dónde avisar (con la llave de la app) y suscribe la cuenta. */
-export async function suscribir(env, origen, token, cuentaId) {
-  await pedir(env, 'POST', `/${env.APP_ID}/subscriptions`, { datos: { object: 'instagram', callback_url: origen + '/webhook', verify_token: await palabraControl(env), fields: CAMPOS, access_token: `${env.APP_ID}|${env.APP_SECRET}` } });
-  await pedir(env, 'POST', `/${cuentaId}/subscribed_apps`, { token, datos: { subscribed_fields: CAMPOS } });
+export async function suscribir(env, origen, token, cuentaId, lang) {
+  await pedir(env, 'POST', `/${env.APP_ID}/subscriptions`, { datos: { object: 'instagram', callback_url: origen + '/webhook', verify_token: await palabraControl(env), fields: CAMPOS, access_token: `${env.APP_ID}|${env.APP_SECRET}` }, lang });
+  await pedir(env, 'POST', `/${cuentaId}/subscribed_apps`, { token, datos: { subscribed_fields: CAMPOS }, lang });
 }
 /** Mensaje privado: a quien escribió, o a quien comentó (una sola vez por comentario, hasta 7 días). */
-export const mandarPrivado = (env, c, destino, texto) =>
-  pedir(env, 'POST', c.pagina ? '/me/messages' : `/${c.cuenta}/messages`, { token: c.pagina ? c.tokenPagina : c.token, json: { recipient: destino, message: { text: texto } } });
-export const responderPublico = (env, c, comentario, texto) => pedir(env, 'POST', `/${comentario}/replies`, { token: c.token, datos: { message: texto } });
-export const nombreDe = async (env, c, persona) =>
-  (await pedir(env, 'GET', `/${persona}?fields=username`, { token: c.pagina ? c.tokenPagina : c.token }).catch(() => null))?.username ?? null;
+export const mandarPrivado = (env, c, destino, texto, lang) =>
+  pedir(env, 'POST', c.pagina ? '/me/messages' : `/${c.cuenta}/messages`, { token: c.pagina ? c.tokenPagina : c.token, json: { recipient: destino, message: { text: texto } }, lang });
+export const responderPublico = (env, c, comentario, texto, lang) => pedir(env, 'POST', `/${comentario}/replies`, { token: c.token, datos: { message: texto }, lang });
+export const nombreDe = async (env, c, persona, lang) =>
+  (await pedir(env, 'GET', `/${persona}?fields=username`, { token: c.pagina ? c.tokenPagina : c.token, lang }).catch(() => null))?.username ?? null;
 
 /** Lee un aviso de Meta y devuelve solo comentarios y mensajes de otras personas a nuestra cuenta. */
 export function leerAviso(p, cuenta) {

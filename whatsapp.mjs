@@ -1,4 +1,5 @@
 import { pedir, FalloMeta } from './meta.mjs';
+import { idioma, t } from './idioma.mjs';
 
 function* cambios(aviso, numeroId) {
   if (!numeroId || aviso?.object !== 'whatsapp_business_account') return;
@@ -33,12 +34,12 @@ export function leerEstados(aviso, numeroId) {
   return lista;
 }
 
-export async function mandarWhatsApp(env, c, persona, texto) {
+export async function mandarWhatsApp(env, c, persona, texto, lang = idioma(null, env)) {
   const destino = persona.telefono ? {to:persona.telefono} : {recipient:persona.persona};
   const r = await pedir(env, 'POST', '/' + c.numero + '/messages', {
-    token:env.WA_TOKEN, json:{messaging_product:'whatsapp', recipient_type:'individual',
+    token:env.WA_TOKEN, lang, json:{messaging_product:'whatsapp', recipient_type:'individual',
       ...destino, type:'text', text:{body:texto}}
   });
-  if (!r.messages?.[0]?.id) throw new FalloMeta('Falta el identificador de WhatsApp', 0, true);
+  if (!r.messages?.[0]?.id) throw new FalloMeta(t(lang, 'Falta el identificador de WhatsApp'), 0, true);
   return r.messages[0].id;
 }
